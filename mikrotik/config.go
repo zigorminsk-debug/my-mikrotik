@@ -72,6 +72,7 @@ type Settings struct {
 	Backup           BackupSettings          `json:"backup"`
 	GeoNAT           GeoNATSettings          `json:"geoNat"`
 	Security         SecuritySettings        `json:"security"`
+	BruteForce       BruteForceSettings      `json:"bruteForce"`
 	LAN              LanSettings             `json:"lan"`
 	DHCP             DHCPSettings            `json:"dhcp"`
 	DNS              DNSSettings             `json:"dns"`
@@ -217,6 +218,7 @@ func AnalyzeFeatures(device *Info, ifaces []Iface) []FeatureInfo {
 		{ID: "portForward", Title: "Проброс портов", Path: "/ip firewall nat", Package: "system", Available: has("system") || device == nil, Reason: reasonIf(!has("system") && device != nil, "system")},
 		{ID: "backup", Title: "Бэкап по расписанию", Path: "/system scheduler", Package: "system", Available: has("system"), Reason: reasonIf(!has("system"), "system")},
 		{ID: "geoNat", Title: "Белый список для dst-nat", Path: "/ip firewall filter", Package: "system", Available: has("system"), Reason: reasonIf(!has("system"), "system")},
+		{ID: "bruteForce", Title: "Антибрутфорс", Path: "/ip firewall filter", Package: "system", Available: has("system"), Reason: reasonIf(!has("system"), "system")},
 		{ID: "security", Title: "Защита WAN и WinBox", Path: "/ip firewall filter", Package: "system", Available: has("system"), Reason: reasonIf(!has("system"), "system")},
 		{ID: featLAN, Title: "Адреса и подсеть", Path: "/ip address",
 			Package: "system", Available: has("system") || device == nil,
@@ -754,6 +756,9 @@ func Generate(device *Info, ifaces []Iface, s *Settings, now time.Time) *ConfigR
 	if s.GeoNAT.Enabled && avail["geoNat"] {
 		errs = append(errs, validateGeoNAT(s.GeoNAT, ifaces, s)...)
 	}
+	if s.BruteForce.Enabled && avail["bruteForce"] {
+		errs = append(errs, validateBruteForce(s.BruteForce, ifaces, s)...)
+	}
 	if s.Security.Enabled && avail["security"] {
 		errs = append(errs, validateSecurity(s.Security, ifaces, s)...)
 	}
@@ -797,6 +802,8 @@ func Generate(device *Info, ifaces []Iface, s *Settings, now time.Time) *ConfigR
 			enabled = s.Backup.Enabled
 		case "geoNat":
 			enabled = s.GeoNAT.Enabled
+		case "bruteForce":
+			enabled = s.BruteForce.Enabled
 		case "security":
 			enabled = s.Security.Enabled
 		case "wgServer":
@@ -1025,6 +1032,10 @@ func buildScript(device *Info, s *Settings, now time.Time, avail map[string]bool
 	if s.GeoNAT.Enabled && avail["geoNat"] {
 		anyOn = true
 		writeGeoNAT(&b, s.GeoNAT, now)
+	}
+	if s.BruteForce.Enabled && avail["bruteForce"] {
+		anyOn = true
+		writeBruteForce(&b, s.BruteForce)
 	}
 	if s.Security.Enabled && avail["security"] {
 		anyOn = true

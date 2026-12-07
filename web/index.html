@@ -497,6 +497,18 @@
           </div>
 
           <div class="menu-group"><div class="menu-title">Безопасность</div>
+            <div class="sec" data-feat="bruteForce">
+              <label class="sec-head" for="chk-bruteForce"><input type="checkbox" id="chk-bruteForce"><span class="sec-title">Антибрутфорс — доступ к роутеру</span><span class="sec-path mono">/ip firewall filter</span><span class="lock" hidden></span></label>
+              <div class="sec-body"><div class="grid">
+                <label class="field">Внешний WAN-интерфейс<select id="brute-wan"></select></label>
+                <label class="field">TCP-порты управления на роутере (до 8, через запятую)<input id="brute-ports" value="22,8291" spellcheck="false"></label>
+                <label class="field">Исключения: доверенные IPv4 / CIDR (1–4)<input id="brute-trusted" placeholder="203.0.113.10/32" spellcheck="false"></label>
+                <label class="field">Время блокировки<select id="brute-ban"><option value="1h">1 час</option><option value="1d" selected>1 день</option><option value="1w">1 неделя</option></select></label>
+              </div>
+              <label class="checkbox"><input type="checkbox" id="brute-ack"> Я сохранил резервную копию, проверил исключения и имею аварийный доступ к консоли</label>
+              <div class="sec-note">Только IPv4, входящие TCP SYN к самому роутеру на одном выбранном WAN; не защищает IPv6, UDP и проброшенные сервисы. Считаются новые соединения, а не ошибки входа: возможна блокировка своих пользователей, в том числе за общим NAT и из-за повторных SYN. Другие разделы выключите. Скрипт создаёт отключённое правило: проверьте настройки и включите его вручную в WinBox Safe Mode. Правила не разрешают доступ и не заменяют firewall, VPN и надёжные пароли. Подробности и восстановление — в учебнике docs/BRUTEFORCE.md.</div>
+              </div>
+            </div>
             <div class="sec" data-feat="security">
               <label class="sec-head" for="chk-security"><input type="checkbox" id="chk-security"><span class="sec-title">Защита извне — только WinBox</span><span class="sec-path mono">/ip firewall filter</span><span class="lock" hidden></span></label>
               <div class="sec-body"><div class="grid">
@@ -670,7 +682,7 @@
     ["uptime", "Аптайм"]
   ];
 
-  var FEATURES = ["backup", "lan", "dhcp", "dns", "ntp", "pppoe", "wifi", "portForward", "wan", "wgServer", "wgClient", "openvpn", "pptp", "ovpnCertificates", "security", "geoNat"];
+  var FEATURES = ["backup", "lan", "dhcp", "dns", "ntp", "pppoe", "wifi", "portForward", "wan", "wgServer", "wgClient", "openvpn", "pptp", "ovpnCertificates", "security", "bruteForce", "geoNat"];
   var DEFAULT_ON = ["lan", "dhcp"];
   var DEFAULTS = { "dns-remote": true, "pppoe-route": true, "pppoe-dns": true, "pppoe-nat": true };
 
@@ -984,6 +996,7 @@
       o.disabled = !!i.disabled; o.selected = chosen.indexOf(i.name) >= 0 && !i.disabled; wanSelect.appendChild(o);
     });
     fillSelect($("geo-wan"), ethernet, null);
+    fillSelect($("brute-wan"), ethernet, null);
     fillSelect($("pppoe-iface"), ethernet, preferEther);
     fillSelect($("lan-iface"), ethernet, preferLan);
     fillSelect($("dhcp-iface"), ethernet, preferLan);
@@ -1175,6 +1188,7 @@
       }) },
       backup: {enabled: chk("chk-backup"), recipient: val("backup-recipient"), from: val("backup-from"), smtpServer: val("backup-smtpServer"), smtpPort: val("backup-smtpPort"), smtpUser: val("backup-smtpUser"), smtpPass: $("backup-smtpPass").value, tls: val("backup-tls"), password: $("backup-password").value, time: val("backup-time"), interval: val("backup-interval")},
       geoNat: {enabled: chk("chk-geoNat"), resource: val("geo-id"), wan: val("geo-wan"), destination: val("geo-destination"), port: val("geo-port"), protocol: val("geo-protocol"), countries: selectedGeoCountries(), countryPrefixes: loadedGeoKey === selectedGeoCountries().join(",") ? geoPrefixes : [], manual: $("geo-manual").value, acknowledged: chk("geo-ack")},
+      bruteForce: {enabled: chk("chk-bruteForce"), wan: val("brute-wan"), ports: val("brute-ports"), trusted: val("brute-trusted"), ban: val("brute-ban"), acknowledged: chk("brute-ack")},
       security: {enabled: chk("chk-security"), wan: Array.from($("security-wan").selectedOptions).map(function (o) { return o.value; }), trusted: val("security-trusted"), winboxPort: val("security-port"), acknowledged: chk("security-ack")},
       lan: { enabled: chk("chk-lan"), iface: val("lan-iface"), address: val("lan-addr") },
       dhcp: {
@@ -1208,7 +1222,7 @@
 
   function setActions(enabled) {
     ["btn-copy", "btn-download"].forEach(function (id) { $(id).disabled = !enabled; });
-    $("btn-apply").disabled = !enabled || chk("chk-security") || chk("chk-geoNat");
+    $("btn-apply").disabled = !enabled || chk("chk-security") || chk("chk-geoNat") || chk("chk-bruteForce");
   }
 
   // ------------------------------------------------------------------
@@ -1252,7 +1266,7 @@
           err.textContent = "";
           currentScript = res.script || "";
           $("script").textContent = currentScript.length > 30000 ? currentScript.slice(0, 30000) + "\n\n# Предпросмотр сокращён. Полный скрипт доступен в .rsc и при копировании." : currentScript;
-          setScriptState(chk("chk-geoNat") ? "готов к скачиванию" : "готов к применению", "good");
+          setScriptState(chk("chk-geoNat") || chk("chk-security") || chk("chk-bruteForce") ? "готов к копированию" : "готов к применению", "good");
           setActions(currentScript.indexOf("# Настройки не выбраны") < 0);
           if (currentScript.indexOf("# Настройки не выбраны") >= 0) setScriptState("нет включённых разделов");
         }
@@ -1390,6 +1404,9 @@
     el.addEventListener("change", schedulePreview);
   });
 
+  ["brute-wan", "brute-ports", "brute-trusted", "brute-ban", "brute-ack"].forEach(function (id) {
+    $(id).addEventListener("input", schedulePreview); $(id).addEventListener("change", schedulePreview);
+  });
   ["security-wan", "security-trusted", "security-port", "security-ack"].forEach(function (id) {
     $(id).addEventListener("input", schedulePreview); $(id).addEventListener("change", schedulePreview);
   });
@@ -1681,7 +1698,7 @@
   });
 
   $("btn-apply").addEventListener("click", function () {
-    if (!currentScript || chk("chk-security") || chk("chk-geoNat")) return;
+    if (!currentScript || chk("chk-security") || chk("chk-geoNat") || chk("chk-bruteForce")) return;
     var host = $("host").value.trim();
     var ok = window.confirm(
       "Применить настройки на роутере " + host + "?\n\n" +
